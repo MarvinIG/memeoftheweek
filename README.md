@@ -4,7 +4,7 @@ Ein kleines, privates Meme-Format für 5–10 Leute. Drei Seiten, ein Nuxt-Serve
 
 ## Starten
 
-Voraussetzung: Node.js **22.13+** (oder Node 24) und **npm 11.21.3 oder neuer**. Die folgenden Befehle verwenden die geprüfte npm-Version ohne globale Installation.
+Voraussetzung: Node.js **22.22.3+** (oder **24.15.0+**, alternativ Node 26+) und **npm 11.21.3 oder neuer**. Die folgenden Befehle verwenden die geprüfte npm-Version ohne globale Installation.
 
 ```bash
 cp .env.example .env
@@ -19,7 +19,7 @@ npm run dev
 
 ## Fehler bei der Installation mit npm 10
 
-`Cannot read properties of null (reading 'edgesOut')` ist ein bekannter Fehler im npm-Abhängigkeitsresolver, der sich mit diesem Projekt unter npm 10 reproduzieren lässt ([npm/cli#9787](https://github.com/npm/cli/issues/9787)). Node 22 kann weiterhin verwendet werden; die mitgelieferte npm-10-Version reicht für die Installation nicht aus.
+`Cannot read properties of null (reading 'edgesOut')` ist ein bekannter Fehler im npm-Abhängigkeitsresolver, der sich mit diesem Projekt unter npm 10 reproduzieren lässt ([npm/cli#9787](https://github.com/npm/cli/issues/9787)). Node 22 kann ab Version **22.22.3** weiterhin verwendet werden; ältere Node-22-Versionen erfüllen die Anforderungen der sicherheitsaktualisierten Nuxt-Version nicht. Die mitgelieferte npm-10-Version reicht für die Installation nicht aus.
 
 Nach einem `git pull` im Projektordner:
 
@@ -65,6 +65,7 @@ Rollen sind unabhängig und kombinierbar. Ein Admin benötigt zusätzlich `membe
 ## Betrieb
 
 ```bash
+npm run audit
 npm run typecheck
 npm test
 npm run build
@@ -90,6 +91,19 @@ Bilder: PNG, JPEG oder WebP, maximal 6 MB; der Editor rendert vor dem Upload ein
 `npm test` führt isolierte Tests mit temporären Datenbanken aus: ISO-Jahreswechsel und Berliner Wochengrenzen, Wochenlimit, Kandidatenfixierung, eine/drei Stimmen, Rücknahme, Transaktions-Rollback, Gleichstände und Votings ohne Stimmen. Ein zusätzlicher API-Test durchläuft Login, Rollen, private Bilder, Upload, Voting, Ranking-Werte, Admin-Schutz und Logout über echte H3-HTTP-Handler ohne Netzwerk-Port.
 
 GitHub Actions führt dieselben Tests sowie Typprüfung und Produktionsbuild aus. Die vollständige Abhängigkeitsauflösung liegt in `package-lock.json`; für Installationen `npm ci` mit npm 11.21.3 verwenden. Eine Browserprüfung benötigt eine Umgebung mit Portfreigabe.
+
+## Sicherheitsupdates
+
+Die Installation wird über die Lockdatei festgelegt. `npm run audit` prüft alle Pakete einschließlich Build- und Entwicklungsabhängigkeiten und schlägt ab der Einstufung `low` fehl. GitHub Actions führt diese Prüfung bei jedem Push und Pull Request aus.
+
+Nuxt 4.7.1 und Vue 3.5.46 schließen die gemeldeten Framework-Lücken. Für zwei noch nicht aktualisierte Abhängigkeitsketten sind gezielte Overrides nötig:
+
+- `@mapbox/node-pre-gyp → tar`: **8.0.2**, behobene Archivextraktion. Das Paket wird über Nuxt/Nitro zur Analyse nativer Abhängigkeiten eingebunden; die App selbst verwendet `node:sqlite` ohne natives npm-Addon.
+- `readdir-glob → minimatch`: **11.0.10**, behobene Glob-Verarbeitung. Die Archivtests prüfen die Filterung über `archiver` und einen TAR-Roundtrip mit der tatsächlich vom übergeordneten Paket aufgelösten Version.
+
+Die Overrides sollten entfallen, sobald die übergeordneten Pakete selbst passende Versionen verlangen. Primärquellen: [Nuxt 4.7.1](https://github.com/nuxt/nuxt/releases/tag/v4.7.1), [Vue-SSR-Advisory](https://github.com/advisories/GHSA-g2v6-rqmx-r4w6), [tar-Advisory](https://github.com/advisories/GHSA-7c32-79xj-j3jp), [minimatch-Advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4).
+
+Ein sauberer npm-Audit bedeutet keine bekannten Meldungen in der npm-Sicherheitsdatenbank zum Prüfzeitpunkt. Er ist keine Garantie gegen unbekannte Schwachstellen oder Sicherheitsprobleme außerhalb der Paketabhängigkeiten.
 
 ## Öffentliches GitHub-Repository anlegen
 

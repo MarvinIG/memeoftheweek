@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13.0",
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0",
     "npm": ">=11.21.3"
   },
   "scripts": {
@@ -12,12 +12,13 @@
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "audit": "npm audit --audit-level=low"
   },
   "dependencies": {
-    "nuxt": "4.2.1",
-    "vue": "3.5.32",
-    "vue-router": "4.6.3",
+    "nuxt": "4.7.1",
+    "vue": "3.5.46",
+    "vue-router": "5.5.3",
     "vuetify": "3.11.0",
     "@mdi/font": "7.4.47",
     "h3": "1.15.11"
@@ -26,8 +27,15 @@
     "@types/node": "^22.0.0",
     "typescript": "5.9.3",
     "vue-tsc": "3.3.14",
-    "@nuxt/schema": "4.2.1",
-    "@nuxt/cli": "3.30.0"
+    "@nuxt/schema": "4.7.1"
   },
-  "packageManager": "npm@11.21.3"
+  "packageManager": "npm@11.21.3",
+  "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.0.2"
+    },
+    "readdir-glob": {
+      "minimatch": "11.0.10"
+    }
+  }
 }
