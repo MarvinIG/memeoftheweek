@@ -9,10 +9,10 @@ const directory = mkdtempSync(join(tmpdir(), 'motw-collection-'))
 process.env.DATA_DIR = directory
 process.env.ADMIN_PASSWORD = 'a-test-password-only'
 const { db } = await import('../server/utils/store.ts')
-const { collectionWeek, uploadsLocked, openRound, closeRound, castVote } = await import('../server/utils/game.ts')
+const { collectionWeek, uploadsLocked, openRound, closeRound, castVote, ensureWeeklyCollection } = await import('../server/utils/game.ts')
 after(() => { db.close(); rmSync(directory, { recursive: true, force: true }) })
 const at = new Date('2020-12-30T12:00:00Z')
-const addMeme = (week: string) => Number(db.prepare('INSERT INTO memes(user_id,title,image,week,month) VALUES(1,?,?,?,?)').run('A meme', 'test.webp', week, weekMonth(week)).lastInsertRowid)
+const addMeme = (week: string) => Number(db.prepare('INSERT INTO memes(user_id,collection_id,title,image,week,month) VALUES(1,?,?,?,?,?)').run(Number(ensureWeeklyCollection(week).id), 'A meme', 'test.webp', week, weekMonth(week)).lastInsertRowid)
 
 test('collect immediately for next ISO week after closing, including year and month rollover', () => {
   assert.equal(collectionWeek(at), '2020-W53')

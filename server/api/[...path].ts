@@ -6,7 +6,7 @@ import { imageType } from '../utils/image.ts'
 import { db, roles, checkPassword, hashPassword, hashToken, publicUser, dataDir, transaction } from '../utils/store.ts'
 import { requireUser, session } from '../utils/auth.ts'
 import { calendar, weekMonth } from '../utils/calendar.ts'
-import { openRound, closeRound, castVote, uploadsLocked, collectionWeek } from '../utils/game.ts'
+import { openRound, closeRound, castVote, uploadsLocked, collectionWeek, ensureWeeklyCollection, createCollection, closeCollection, collectionAcceptsUploads } from '../utils/game.ts'
 import type { Kind, Role } from '../../shared/types'
 function fail(message: string, statusCode = 400): never { throw createError({ statusCode, statusMessage: message }) }
 const id = (value: unknown) => { const n = Number(value); if (!Number.isSafeInteger(n) || n < 1) fail('Ungueltige ID.'); return n }
@@ -51,25 +51,40 @@ export default defineEventHandler(async (event) => {
   if (route === 'dashboard' && method === 'GET') {
     const { week, month } = calendar()
     const rounds = db.prepare('SELECT * FROM rounds ORDER BY id DESC').all().map(r => ({
-      id: r.id, kind: r.kind, period: r.period, status: r.status,
+      id: r.id, collectionId: r.collection_id, kind: r.kind, period: r.period, status: r.status,
       memeIds: db.prepare('SELECT meme_id FROM contenders WHERE round_id=?').all(Number(r.id)).map(m => m.meme_id),
       selected: db.prepare('SELECT meme_id FROM votes WHERE round_id=? AND user_id=?').all(Number(r.id), user.id).map(m => m.meme_id),
       winners: db.prepare('SELECT meme_id FROM winners WHERE round_id=?').all(Number(r.id)).map(m => m.meme_id),
       // Hide live totals to keep voting independent.
       counts: r.status === 'closed' ? Object.fromEntries(db.prepare('SELECT meme_id,COUNT(*) AS n FROM votes WHERE round_id=? GROUP BY meme_id').all(Number(r.id)).map(v => [v.meme_id, v.n])) : {}
     }))
-    const memes = db.prepare(`SELECT m.id,m.title,m.image,m.week,m.month,u.username AS author,
-      (SELECT COUNT(*) FROM votes v JOIN rounds r ON r.id=v.round_id WHERE v.meme_id=m.id AND r.status='closed') AS votes,
+    const memes = db.prepare(`SELECT m.id,m.collection_id AS collectionId,c.title AS collectionTitle,c.kind AS collectionKind,m.title,m.image,m.week,m.month,u.username AS author,
+      (SELECT COUNT(*) FROM votes v JOIN rounds r ON r.id=v.round_id WHERE v.meme_id=m.id AND r.status='closed' AND r.kind IN ('MOTW','MOTM')) AS votes,
       (SELECT COUNT(*) FROM winners w JOIN rounds r ON r.id=w.round_id WHERE w.meme_id=m.id AND r.kind='MOTW') AS motw,
       (SELECT COUNT(*) FROM winners w JOIN rounds r ON r.id=w.round_id WHERE w.meme_id=m.id AND r.kind='MOTM') AS motm
-      FROM memes m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC`).all().map(m => ({ ...m, motmMonth: weekMonth(String(m.week)) }))
+      FROM memes m JOIN users u ON u.id=m.user_id JOIN collections c ON c.id=m.collection_id ORDER BY m.id DESC`).all().map(m => ({ ...m, ranked: m.collectionKind === 'weekly', motmMonth: m.week ? weekMonth(String(m.week)) : null }))
     const collecting = collectionWeek()
-    const canUpload = user.roles.includes('member') && !db.prepare('SELECT id FROM memes WHERE user_id=? AND week=?').get(user.id, collecting) && !uploadsLocked(collecting)
-    return { user, week, month, collectionWeek: collecting, rounds, memes, canUpload }
+    ensureWeeklyCollection(collecting)
+    const collections = db.prepare('SELECT * FROM collections ORDER BY id DESC').all().map(c => ({
+      id: c.id, title: c.title, kind: c.kind, week: c.week, status: c.status,
+      canUpload: user.roles.includes('member') && collectionAcceptsUploads(c) && !db.prepare('SELECT id FROM memes WHERE user_id=? AND collection_id=?').get(user.id, Number(c.id))
+    }))
+    const canUpload = collections.find(c => c.kind === 'weekly' && c.week === collecting)?.canUpload || false
+    return { user, week, month, collectionWeek: collecting, collections, rounds, memes, canUpload }
+  }
+  if (route === 'collections' && method === 'POST') {
+    requireUser(event, 'memelead')
+    const body = await readBody(event)
+    if (body?.kind !== 'weekly' && body?.kind !== 'free') fail('Ungueltige Sammelphase.')
+    return { id: createCollection(body.kind, text(body.title, 1, 100), body.kind === 'weekly' ? text(body.week, 8, 8) : null, user.id) }
+  }
+  if (route === 'collections/close' && method === 'POST') {
+    requireUser(event, 'memelead'); closeCollection(id((await readBody(event))?.collectionId)); return { ok: true }
   }
   if (route === 'memes' && method === 'POST') {
     requireUser(event, 'member')
     const parts = await readMultipartFormData(event)
+    const collectionId = id(parts?.find(p => p.name === 'collectionId')?.data.toString())
     const file = parts?.find(p => p.name === 'image'), title = text(parts?.find(p => p.name === 'title')?.data.toString(), 1, 100)
     if (!file || file.data.length > 6 * 1024 * 1024) fail('Bitte ein Bild mit maximal 6 MB hochladen.', 413)
     const extension = imageType(file.data)
@@ -79,12 +94,12 @@ export default defineEventHandler(async (event) => {
     await writeFile(path, image)
     try {
       transaction(() => {
-        const week = collectionWeek(), month = weekMonth(week)
-        const requestedWeek = parts?.find(p => p.name === 'week')?.data.toString()
-        if (requestedWeek && requestedWeek !== week) fail('Die Sammelwoche hat sich geaendert. Bitte lade die Seite neu.', 409)
-        if (db.prepare('SELECT id FROM memes WHERE user_id=? AND week=?').get(user.id, week)) fail('Du hast fuer diese Kalenderwoche bereits ein Meme eingereicht.', 409)
-        if (uploadsLocked(week)) fail('Die Kandidaten fuer diesen Zeitraum stehen bereits fest.', 409)
-        db.prepare('INSERT INTO memes(user_id,title,image,week,month) VALUES(?,?,?,?,?)').run(user.id, title, filename, week, month)
+        const collection = db.prepare('SELECT * FROM collections WHERE id=?').get(collectionId)
+        if (!collection) fail('Sammelphase nicht gefunden.', 404)
+        if (!collectionAcceptsUploads(collection)) fail('Diese Sammelphase nimmt keine Memes mehr an.', 409)
+        if (db.prepare('SELECT id FROM memes WHERE user_id=? AND collection_id=?').get(user.id, collectionId)) fail('Du hast fuer diese Sammelphase bereits ein Meme eingereicht.', 409)
+        const week = collection.kind === 'weekly' ? String(collection.week) : null
+        db.prepare('INSERT INTO memes(user_id,collection_id,title,image,week,month) VALUES(?,?,?,?,?,?)').run(user.id, collectionId, title, filename, week, week ? weekMonth(week) : null)
       })
     } catch (error) { await unlink(path); throw error }
     return { ok: true }
@@ -92,6 +107,7 @@ export default defineEventHandler(async (event) => {
   if (route === 'rounds' && method === 'POST') {
     requireUser(event, 'memelead')
     const body = await readBody(event)
+    if (body?.kind === 'FREE') return { id: openRound('FREE', String(id(body.collectionId)), user.id) }
     if (body?.kind !== 'MOTW' && body?.kind !== 'MOTM') fail('Ungueltiges Voting.')
     return { id: openRound(body.kind as Kind, text(body.period, 7, 8), user.id) }
   }

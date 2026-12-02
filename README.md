@@ -34,7 +34,7 @@ Alternativ npm einmalig auf 11.21.3 aktualisieren (`npm install --global npm@11.
 ## Die drei Seiten
 
 - **Meme View + Rating** (`/`): aktuelle Contender, MOTW-/MOTM-Voting, eigene Stimmen, Ergebnisse und Voting-Archiv. Memeleads starten und beenden Votings über einen Dialog.
-- **Contender Upload** (`/upload`): fertiges Meme hochladen oder ein Bild mit Text oben/unten versehen. Vorschau im Browser; ein Upload pro Nutzer und Ziel-Kalenderwoche. Nach Abschluss des Wochenvotings beginnt sofort die Sammlung für die Folgewoche.
+- **Contender Upload** (`/upload`): fertiges Meme hochladen oder ein Bild mit Text oben/unten versehen. Vorschau im Browser; Pflichtauswahl einer Sammelphase, ein Upload pro Nutzer und Phase. Wochenphasen und freie Sammlungen können parallel laufen. Nach Abschluss eines Wochenvotings beginnt automatisch die Sammlung für die Folgewoche.
 - **Ranking** (`/ranking`): Mitglieder nach erhaltenen Votes, MOTW-Siegen oder MOTM-Siegen sortieren, plus Gewinner-Galerie.
 
 Accounts, Memes und Bilder sind nur nach Anmeldung zugänglich. Ein öffentliches Quellcode-Repository macht die Inhalte der laufenden App nicht öffentlich.
@@ -44,8 +44,8 @@ Accounts, Memes und Bilder sind nur nach Anmeldung zugänglich. Ein öffentliche
 | Rolle | Rechte |
 | --- | --- |
 | Admin | Accounts anlegen, Rollen zuweisen, Passwörter zurücksetzen |
-| Memelead | MOTW-/MOTM-Votings eröffnen und endgültig beenden |
-| Member | Ein Meme pro Ziel-Kalenderwoche erstellen/hochladen und während offener Votings abstimmen |
+| Memelead | Sammelphasen anlegen, freie Sammlungen schließen, Wochen-/Monats-/freie Votings eröffnen und endgültig beenden |
+| Member | Ein Meme pro ausgewählter Sammelphase erstellen/hochladen und während offener Votings abstimmen |
 
 Rollen sind unabhängig und kombinierbar. Ein Admin benötigt zusätzlich `member` zum Voten und `memelead` zum Verwalten der Votings. Änderungen gelten sofort für bestehende Sessions. Der letzte Admin kann seine Admin-Rolle nicht verlieren. Ein Passwort-Reset beendet alle Sessions dieses Accounts.
 
@@ -55,13 +55,16 @@ Rollen sind unabhängig und kombinierbar. Ein Admin benötigt zusätzlich `membe
 - MOTW: **eine Stimme pro Member und Voting** für ein Meme dieser Woche.
 - MOTM: **bis zu drei Stimmen pro Member und Voting**, verteilt auf verschiedene Memes. Nur Gewinner abgeschlossener MOTW-Votings nehmen teil, einschließlich aller gemeinsamen Sieger bei Gleichstand. Der **Montag der Kalenderwoche** bestimmt den Zielmonat, unabhängig von Upload-Datum, Wochenende und Zeitpunkt der Auswertung. Beispiel: 30.11.–06.12.2026 zählt zum November. Weniger als drei Stimmen sind erlaubt.
 - Während ein Voting offen ist, nimmt ein erneuter Klick die eigene Stimme zurück. Stimmen für eigene Memes sind erlaubt.
-- Pro Typ kann höchstens ein Voting gleichzeitig offen sein. Wochen-/Monatszeiträume werden genau einmal ausgewertet; auch vergangene Zeiträume sind auswählbar.
+- Mehrere Sammlungen und Votings dürfen gleichzeitig offen sein. Memeleads legen reguläre Wochenphasen oder freie Sammlungen mit eigenem Namen an. Pro Zielwoche gibt es eine reguläre Sammlung; freie Sammlungen haben keinen Kalenderzeitraum. Jede Phase bzw. jeder Monat wird höchstens einmal ausgewertet.
+- In **Meme View** sind vergangene Wochen einschließlich ihrer Memes und Ergebnisse auswählbar. Die Monatsauswahl enthält auch vergangene Monate; noch nicht durchgeführte Monatsvotings können nachträglich eröffnet und bewertet werden, auch parallel zu einem anderen Monatsvoting. Ein abgeschlossenes Voting bleibt endgültig.
+- **Freie Sammlungen** haben ein eigenes Voting mit einer Stimme pro Member und Phase. Ihre Memes, Stimmen und Siege gehen weder in das Ranking noch in die MOTM-Qualifikation ein. Freie Phasen können auch ohne Voting geschlossen werden.
 - Beim Eröffnen wird die Kandidatenliste fixiert. Für eine bereits gestartete Woche werden keine weiteren Uploads angenommen. Ein Monatsvoting kann erst eröffnet werden, wenn alle Wochen mit vorhandenen Memes, deren Montag im Zielmonat liegt, ausgewertet sind. Nach dem Monatsstart sind neue Uploads und Wochenvotings für diese Wochen gesperrt. Deshalb Monatsvotings erst nach der Sammelphase eröffnen. Upload-Sperren richten sich ebenfalls nach dem Montag, nicht nach dem Upload-Monat.
-- Nach Abschluss eines MOTW-Votings wird sofort für die folgende ISO-Woche gesammelt, auch wenn sie noch nicht begonnen hat. Das Limit gilt pro **Zielwoche**, sodass ein Mitglied nach seinem Beitrag für die abgeschlossene Runde direkt wieder für die nächste Runde einreichen darf. Bei längeren Pausen ist die aktuelle Kalenderwoche die früheste Sammelwoche. Ein Monatsvoting verschiebt die Sammelwoche nicht. Die Monatszuordnung folgt weiterhin dem Montag der Zielwoche.
+- Nach Abschluss eines MOTW-Votings wird sofort für die folgende ISO-Woche gesammelt, auch wenn sie noch nicht begonnen hat. Das Wochenlimit gilt pro **Zielwoche**, sodass ein Mitglied nach seinem Beitrag für die abgeschlossene Runde direkt wieder für die nächste Runde einreichen darf. Bei längeren Pausen ist die aktuelle Kalenderwoche die früheste Sammelwoche. Ein Monatsvoting verschiebt die Sammelwoche nicht. Die Monatszuordnung folgt weiterhin dem Montag der Zielwoche.
+- Bei **jedem Upload muss die Sammelphase explizit angegeben werden**; es gibt keine automatische Zuordnung nach Datum. Die automatische Wochenphase ist nur eine der auswählbaren Phasen. Ein Meme pro Member und Phase erlaubt gleichzeitig je einen Beitrag in mehreren Sammlungen.
 - Uploads können nach der Einreichung nicht ersetzt werden. Die Wochenbegrenzung gilt auch dann, wenn noch kein Voting existiert.
 - Voten ist ausschließlich während offener Votings möglich. Live-Zwischenergebnisse bleiben verborgen.
 - Beim Beenden gewinnen alle Memes mit der höchsten positiven Stimmzahl. Gleichstand bedeutet gemeinsame Sieger. Ohne Stimmen wird kein Sieg vergeben. Das Beenden ist endgültig.
-- Ranking: Summe erhaltener Stimmen aus **abgeschlossenen** Wochen- und Monatsvotings. Siege werden beim Beenden gespeichert, nicht bei jedem Seitenaufruf neu vergeben. Gleiche Werte teilen sich den Rang.
+- Ranking: Ausschließlich reguläre Wochenmemes und die Summe erhaltener Stimmen aus **abgeschlossenen** Wochen- und Monatsvotings. Freie Memes zählen auch nicht zur Anzahl eingereichter Ranking-Memes. Siege werden beim Beenden gespeichert, nicht bei jedem Seitenaufruf neu vergeben. Gleiche Werte teilen sich den Rang.
 
 ## Betrieb
 
@@ -74,6 +77,8 @@ npm start
 ```
 
 `npm start` liest die lokale `.env`, falls vorhanden. Die App speichert Daten unter `DATA_DIR` (Standard `.data`): `memes.sqlite` und `uploads/`. Dieser Ordner gehört weder ins Repository noch in ein öffentliches Webverzeichnis. Für Backups die App kurz stoppen und den **gesamten Datenordner** kopieren. SQLite-WAL-Dateien gehören zu einer laufenden Datenbank.
+
+Beim ersten Start nach dem Update auf Sammelphasen wird die bestehende Datenbank automatisch migriert. Zuvor erstellt SQLite eine konsistente Sicherung unter `DATA_DIR/before-collections-<Zeitstempel>.sqlite`. Konten, Bilder, IDs, bisherige Stimmen und Gewinner bleiben erhalten; vorhandene Memes werden ihrer ursprünglichen Wochenphase zugeordnet. Die Bilddateien bleiben unverändert im Upload-Ordner. Für eine Rückkehr zum alten Stand die App stoppen und die Sicherungsdatei zusammen mit dem bisherigen Programmstand verwenden; eine laufende SQLite-Datenbank nicht überschreiben.
 
 Alternativ mit Docker:
 

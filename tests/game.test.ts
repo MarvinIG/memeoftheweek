@@ -9,11 +9,11 @@ const directory = mkdtempSync(join(tmpdir(), 'motw-test-'))
 process.env.DATA_DIR = directory
 process.env.ADMIN_PASSWORD = 'a-test-password-only'
 const { db, hashPassword, checkPassword, transaction } = await import('../server/utils/store.ts')
-const { openRound, closeRound, castVote } = await import('../server/utils/game.ts')
+const { openRound, closeRound, castVote, ensureWeeklyCollection } = await import('../server/utils/game.ts')
 after(() => { db.close(); rmSync(directory, { recursive: true, force: true }) })
 const addUser = (name: string) => Number(db.prepare('INSERT INTO users(username,password,roles) VALUES(?,?,?)').run(name, hashPassword('a-test-password-only'), '["member"]').lastInsertRowid)
 const user1 = addUser('Alice'), user2 = addUser('Bob'), user3 = addUser('Charlie'), user4 = addUser('Dana')
-const addMeme = (user: number, week: string, month = '2026-12') => Number(db.prepare('INSERT INTO memes(user_id,title,image,week,month) VALUES(?,?,?,?,?)').run(user, 'A meme', 'test.webp', week, month).lastInsertRowid)
+const addMeme = (user: number, week: string, month = '2026-12') => Number(db.prepare('INSERT INTO memes(user_id,collection_id,title,image,week,month) VALUES(?,?,?,?,?,?)').run(user, Number(ensureWeeklyCollection(week).id), 'A meme', 'test.webp', week, month).lastInsertRowid)
 
 test('Berlin calendar handles ISO week years, Monday midnight and month boundaries', () => {
   assert.deepEqual(calendar(new Date('2021-01-01T10:00:00Z')), { week: '2020-W53', month: '2021-01' })
@@ -49,7 +49,7 @@ test('one upload per user and ISO week is enforced by SQLite', () => {
 })
 test('MOTW freezes contenders, limits votes, toggles, shares ties and closes irreversibly', () => {
   const round = openRound('MOTW', '2026-W49', 1)
-  assert.throws(() => openRound('MOTW', '2026-W50', 1), /noch offen/)
+  assert.throws(() => openRound('MOTW', '2026-W49', 1), /existiert bereits/)
   const memes = db.prepare('SELECT meme_id FROM contenders WHERE round_id=? ORDER BY meme_id').all(round).map(m => Number(m.meme_id))
   assert.equal(memes.length, 4)
   const later = addMeme(user2, '2026-W50')

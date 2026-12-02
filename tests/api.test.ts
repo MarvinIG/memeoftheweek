@@ -32,8 +32,9 @@ async function login(username: string, pass = password) {
   const res = await call('login', { username, password: pass }); assert.equal(res.status, 200, await res.clone().text())
   return res.headers.get('set-cookie')!.split(';')[0]!
 }
+let collectionId = 0
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2koYAAAAASUVORK5CYII=', 'base64')
-function upload(title: string, bytes=png) { const form = new FormData(); form.append('title', title); form.append('image', new Blob([bytes], { type: 'image/png' }), 'test.png'); return form }
+function upload(title: string, bytes=png) { const form = new FormData(); form.append('collectionId', String(collectionId)); form.append('title', title); form.append('image', new Blob([bytes], { type: 'image/png' }), 'test.png'); return form }
 
 test('full HTTP flow: roles, private uploads, voting, results, logout', async () => {
   assert.equal((await fetch(`${base}/api/dashboard`)).status, 401)
@@ -43,6 +44,8 @@ test('full HTTP flow: roles, private uploads, voting, results, logout', async ()
   assert.equal((await call('users', { username:'lead', password, roles:['memelead'] }, admin)).status, 200)
   assert.equal((await call('users', { username:'member2', password, roles:['member'] }, admin)).status, 200)
   const member = await login('member'), member2 = await login('member2'), lead = await login('lead')
+  const initial = await (await call('dashboard', undefined, member, 'GET')).json()
+  collectionId = initial.collections.find((c: any) => c.week === initial.collectionWeek).id
   assert.equal((await call('users', undefined, member, 'GET')).status, 403)
   assert.equal((await call('memes', upload('Lead must not upload'), lead)).status, 403)
   assert.equal((await call('memes', upload('Fake SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')), member)).status, 400)
