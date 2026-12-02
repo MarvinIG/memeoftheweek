@@ -1,0 +1,93 @@
+# Meme of the Week
+
+Ein kleines, privates Meme-Format für 5–10 Leute. Drei Seiten, ein Nuxt-Server, eine SQLite-Datei. Oberfläche auf Deutsch mit Vuetify, ohne externe Datenbank oder Auth-Dienst.
+
+## Starten
+
+Voraussetzung: Node.js **22.13+** (oder Node 24) und npm.
+
+```bash
+cp .env.example .env
+# In .env ADMIN_PASSWORD setzen: mindestens 12 Zeichen.
+npm install
+npm run dev
+```
+
+Öffne http://localhost:3000. Der erste Start mit leerer Datenbank legt den Nutzer aus `ADMIN_USERNAME` mit `ADMIN_PASSWORD` an. Dieser erste Account hat alle drei Rollen. Im Kopfbereich unter **Nutzer** kannst du weitere Accounts anlegen, Rollen kombinieren und Passwörter zurücksetzen. Es gibt keine öffentliche Registrierung.
+
+`ADMIN_PASSWORD` wird nur für die initiale Einrichtung verwendet; spätere Passwortänderungen erfolgen im Admin-Dialog. Es ist kein fest eingebautes Passwort vorhanden.
+
+## Die drei Seiten
+
+- **Meme View + Rating** (`/`): aktuelle Contender, MOTW-/MOTM-Voting, eigene Stimmen, Ergebnisse und Voting-Archiv. Memeleads starten und beenden Votings über einen Dialog.
+- **Contender Upload** (`/upload`): fertiges Meme hochladen oder ein Bild mit Text oben/unten versehen. Vorschau im Browser; ein Upload pro Nutzer und ISO-Kalenderwoche.
+- **Ranking** (`/ranking`): Mitglieder nach erhaltenen Votes, MOTW-Siegen oder MOTM-Siegen sortieren, plus Gewinner-Galerie.
+
+Accounts, Memes und Bilder sind nur nach Anmeldung zugänglich. Ein öffentliches Quellcode-Repository macht die Inhalte der laufenden App nicht öffentlich.
+
+## Rollen
+
+| Rolle | Rechte |
+| --- | --- |
+| Admin | Accounts anlegen, Rollen zuweisen, Passwörter zurücksetzen |
+| Memelead | MOTW-/MOTM-Votings eröffnen und endgültig beenden |
+| Member | Ein Meme pro Kalenderwoche erstellen/hochladen und während offener Votings abstimmen |
+
+Rollen sind unabhängig und kombinierbar. Ein Admin benötigt zusätzlich `member` zum Voten und `memelead` zum Verwalten der Votings. Änderungen gelten sofort für bestehende Sessions. Der letzte Admin kann seine Admin-Rolle nicht verlieren. Ein Passwort-Reset beendet alle Sessions dieses Accounts.
+
+## Spielregeln
+
+- Kalenderwoche: ISO-Woche, Montag bis Sonntag. Zeitzone standardmäßig **Europe/Berlin**, per `APP_TIMEZONE` konfigurierbar.
+- MOTW: **eine Stimme pro Member und Voting** für ein Meme dieser Woche.
+- MOTM: **bis zu drei Stimmen pro Member und Voting**, verteilt auf verschiedene Memes. Alle Memes des Kalendermonats nehmen teil, nicht nur Wochensieger. Weniger als drei Stimmen sind erlaubt.
+- Während ein Voting offen ist, nimmt ein erneuter Klick die eigene Stimme zurück. Stimmen für eigene Memes sind erlaubt.
+- Pro Typ kann höchstens ein Voting gleichzeitig offen sein. Wochen-/Monatszeiträume werden genau einmal ausgewertet; auch vergangene Zeiträume sind auswählbar.
+- Beim Eröffnen wird die Kandidatenliste fixiert. Für eine bereits gestartete Woche bzw. einen bereits gestarteten Monat werden keine weiteren Uploads angenommen, auch nach dem Ende des Votings. Deshalb Monatsvotings erst nach der Sammelphase eröffnen. Bei einem Monatswechsel kann ein bereits gestartetes Wochenvoting auch Uploads im neuen Monat sperren.
+- Uploads können nach der Einreichung nicht ersetzt werden. Die Wochenbegrenzung gilt auch dann, wenn noch kein Voting existiert.
+- Voten ist ausschließlich während offener Votings möglich. Live-Zwischenergebnisse bleiben verborgen.
+- Beim Beenden gewinnen alle Memes mit der höchsten positiven Stimmzahl. Gleichstand bedeutet gemeinsame Sieger. Ohne Stimmen wird kein Sieg vergeben. Das Beenden ist endgültig.
+- Ranking: Summe erhaltener Stimmen aus **abgeschlossenen** Wochen- und Monatsvotings. Siege werden beim Beenden gespeichert, nicht bei jedem Seitenaufruf neu vergeben. Gleiche Werte teilen sich den Rang.
+
+## Betrieb
+
+```bash
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+`npm start` liest die lokale `.env`, falls vorhanden. Die App speichert Daten unter `DATA_DIR` (Standard `.data`): `memes.sqlite` und `uploads/`. Dieser Ordner gehört weder ins Repository noch in ein öffentliches Webverzeichnis. Für Backups die App kurz stoppen und den **gesamten Datenordner** kopieren. SQLite-WAL-Dateien gehören zu einer laufenden Datenbank.
+
+Alternativ mit Docker:
+
+```bash
+cp .env.example .env
+# ADMIN_PASSWORD setzen.
+docker compose up --build -d
+```
+
+Der Container bindet standardmäßig nur `127.0.0.1:3000`. Für Zugriff durch das Team einen HTTPS-Reverse-Proxy davor setzen, Host-Header weiterreichen und `COOKIE_SECURE=true` in `.env` aktivieren. Am Proxy ein Request-Limit von **8 MB** einstellen. Persistenz liegt im benannten Volume `motw-data`. Ein einzelner Serverprozess reicht für die vorgesehene Nutzerzahl; kein Serverless- oder Mehrinstanz-Setup verwenden.
+
+Bilder: PNG, JPEG oder WebP, maximal 6 MB; der Editor rendert vor dem Upload ein verkleinertes WebP. Browserseitig maximal 16 Megapixel, serverseitig Dateisignaturprüfung (bei PNG zusätzlich Dimensionsprüfung). Bilddateien werden nur hinter Anmeldung mit festem Raster-MIME-Typ und `nosniff` ausgeliefert. Kein SVG/HTML-Upload. Passwörter werden mit scrypt und individuellem Salt gespeichert. Sessions verwenden zufällige Tokens, deren Hashes in SQLite liegen, und HttpOnly-/SameSite-Cookies. Login-Versuche sind pro Account auf zehn pro 15 Minuten begrenzt. Alle schreibenden Browser-Anfragen benötigen einen passenden Origin-Header.
+
+## Prüfungen
+
+`npm test` führt isolierte Tests mit temporären Datenbanken aus: ISO-Jahreswechsel und Berliner Wochengrenzen, Wochenlimit, Kandidatenfixierung, eine/drei Stimmen, Rücknahme, Transaktions-Rollback, Gleichstände und Votings ohne Stimmen. Ein zusätzlicher API-Test durchläuft Login, Rollen, private Bilder, Upload, Voting, Ranking-Werte, Admin-Schutz und Logout über echte H3-HTTP-Handler ohne Netzwerk-Port.
+
+GitHub Actions führt dieselben Tests sowie Typprüfung und Produktionsbuild aus. Die Kernabhängigkeiten sind auf die lokal geprüften Versionen festgelegt. Eine frische Paketinstallation und Browserprüfung müssen in einer Umgebung mit Netzwerk- und Portfreigabe erfolgen.
+
+## Öffentliches GitHub-Repository anlegen
+
+Wenn dieses Verzeichnis noch kein reguläres Git-Repository enthält:
+
+```bash
+git init -b main
+git add .
+git commit -m "Build Meme of the Week app"
+gh repo create memeoftheweek --public --source=. --remote=origin --push
+```
+
+Die Entwicklungsumgebung kann `.git` schreibschützen. In diesem Fall liegt eine lokale Commit-Historie ersatzweise in `.repository`; sie ist über `git --git-dir=.repository --work-tree=. log` einsehbar. Das Veröffentlichungs-Skript `bash scripts/publish-github.sh` verwendet diese Historie, falls das reguläre `.git` noch leer ist, und benötigt Netzwerkzugriff sowie eine funktionierende GitHub-CLI-Anmeldung.
+
+Technische Referenzen: [Nuxt 4](https://nuxt.com/docs/4.x/getting-started/installation), [Vuetify](https://vuetifyjs.com/en/getting-started/installation/), [Node SQLite](https://nodejs.org/api/sqlite.html).

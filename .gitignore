@@ -1,0 +1,14 @@
+node_modules/
+.nuxt/
+.output/
+.data/
+.env
+.env.*
+!.env.example
+.repository/
+coverage/
+*.log
+.DS_Store
+.agents/
+.codex/
+.aws/
