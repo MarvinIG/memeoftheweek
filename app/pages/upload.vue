@@ -1,6 +1,8 @@
 <script setup lang="ts">
-const { data, busy, message, action } = useGame()
-const title = ref(''), file = ref<File | null>(null), top = ref(''), bottom = ref(''), submitted = ref(false)
+const { data, busy, message, action, load } = useGame()
+await load()
+const title = ref(''), file = ref<File | null>(null), top = ref(''), bottom = ref(''), submittedWeek = ref<string | null>(null)
+const submitted = computed(() => !!submittedWeek.value && submittedWeek.value === data.value?.collectionWeek)
 const preview = ref(''), canvas = ref<HTMLCanvasElement | null>(null)
 let source: HTMLImageElement | null = null, version = 0
 const eligible = computed(() => data.value?.canUpload && !submitted.value)
@@ -42,21 +44,22 @@ function draw() {
   }
 }
 async function upload() {
-  if (!canvas.value || !file.value) return
+  if (!canvas.value || !file.value || !data.value?.canUpload) return
+  const targetWeek = data.value.collectionWeek
   const blob = await new Promise<Blob | null>(resolve => canvas.value!.toBlob(resolve, 'image/webp', .9))
   if (!blob) { message.value = 'Bild konnte nicht erstellt werden.'; return }
-  const body = new FormData(); body.append('title', title.value.trim()); body.append('image', blob, 'meme.webp')
-  if (await action('memes', body)) { submitted.value = true; title.value = ''; file.value = null; top.value = ''; bottom.value = '' }
+  const body = new FormData(); body.append('title', title.value.trim()); body.append('week', targetWeek); body.append('image', blob, 'meme.webp')
+  if (await action('memes', body)) { submittedWeek.value = targetWeek; title.value = ''; file.value = null; top.value = ''; bottom.value = '' }
 }
 </script>
 
 <template>
   <div v-if="data">
-    <div class="page-heading"><div><span class="eyebrow">DEIN BEITRAG ZUR MEME-KULTUR</span><h1>Einreichen.<br><span class="accent">Ruhm ernten.</span></h1><p class="muted">Ein Meme pro Kalenderwoche. Mach es unvergesslich.</p></div><div class="hero-badge purple"><v-icon icon="mdi-tray-arrow-up" size="44" /><span>{{ data.week }}<br>Dein Moment.</span></div></div>
+    <div class="page-heading"><div><span class="eyebrow">DEIN BEITRAG ZUR MEME-KULTUR</span><h1>Einreichen.<br><span class="accent">Ruhm ernten.</span></h1><p class="muted">Ein Meme pro Zielwoche. Nach dem Voting geht die nächste Sammelrunde los.</p></div><div class="hero-badge purple"><v-icon icon="mdi-tray-arrow-up" size="44" /><span>{{ data.collectionWeek }}<br>Dein Moment.</span></div></div>
     <v-alert v-if="submitted" type="success" variant="tonal" class="mb-6">Dein Meme ist im Rennen. Viel Glück! <NuxtLink to="/">Zu den Contendern</NuxtLink></v-alert>
-    <v-alert v-else-if="!eligible" type="info" variant="tonal" class="mb-6">{{ !data.user.roles.includes('member') ? 'Du benötigst die Member-Rolle zum Einreichen.' : 'Du hast diese Woche bereits eingereicht oder die Kandidaten für diesen Zeitraum stehen schon fest. Nächste Woche gibt es eine neue Chance.' }}</v-alert>
+    <v-alert v-else-if="!eligible" type="info" variant="tonal" class="mb-6">{{ !data.user.roles.includes('member') ? 'Du benötigst die Member-Rolle zum Einreichen.' : 'Du hast für die angezeigte Sammelwoche bereits eingereicht oder ihre Kandidaten stehen schon fest. Nach Abschluss des Wochenvotings öffnet die nächste Runde.' }}</v-alert>
     <div class="upload-grid">
-      <v-card class="pa-6 pa-md-8"><h2 class="mb-2">Dein Contender</h2><p class="muted mb-6">Fertiges Meme hochladen oder dein Bild hier beschriften.</p>
+      <v-card class="pa-6 pa-md-8"><h2 class="mb-2">Dein Contender für {{ data.collectionWeek }}</h2><p class="muted mb-6">Fertiges Meme hochladen oder dein Bild hier beschriften.</p>
         <v-form @submit.prevent="upload">
           <v-text-field v-model="title" label="Titel des Memes" counter="100" maxlength="100" required :disabled="!eligible" />
           <v-file-input v-model="file" label="Bild auswählen" accept="image/png,image/jpeg,image/webp" prepend-icon="mdi-image-plus-outline" :disabled="!eligible" show-size required hint="PNG, JPG oder WebP · maximal 6 MB und 16 Megapixel" persistent-hint />

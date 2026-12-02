@@ -22,3 +22,8 @@ export function weekStart(week: string) {
 export function weekMonth(week: string) {
   return weekStart(week).toISOString().slice(0, 7)
 }
+export function nextWeek(week: string) {
+  const monday = weekStart(week)
+  monday.setUTCDate(monday.getUTCDate() + 7)
+  return calendar(monday, 'UTC').week
+}

@@ -1,8 +1,14 @@
 import { createError } from 'h3'
 import { db, transaction } from './store.ts'
-import { validPeriod, weekMonth } from './calendar.ts'
+import { validPeriod, weekMonth, calendar, nextWeek } from './calendar.ts'
 import type { Kind } from '../../shared/types'
 function fail(message: string, statusCode = 400): never { throw createError({ statusCode, statusMessage: message }) }
+export function collectionWeek(now = new Date()) {
+  const current = calendar(now).week
+  const latest = db.prepare("SELECT period FROM rounds WHERE kind='MOTW' AND status='closed' ORDER BY period DESC LIMIT 1").get()
+  const upcoming = latest ? nextWeek(String(latest.period)) : current
+  return upcoming > current ? upcoming : current
+}
 export function uploadsLocked(week: string) {
   return !!db.prepare("SELECT id FROM rounds WHERE (kind='MOTW' AND period=?) OR (kind='MOTM' AND period=?)").get(week, weekMonth(week))
 }
