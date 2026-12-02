@@ -16,7 +16,7 @@ async function open() { if (await action('rounds', { kind: kind.value, period: p
 
 <template>
   <div v-if="data">
-    <div class="page-heading"><div><span class="eyebrow">DIE BESTE NEBENSACHE DER WOCHE</span><h1>Wenig Kontext.<br><span class="accent">Viel Potenzial.</span></h1><p class="muted">Die Contender sind da. Du hast die Wahl.</p></div><div class="hero-badge"><v-icon icon="mdi-lightning-bolt" size="44" /><span>Let the<br>memes compete.</span></div></div>
+    <div class="page-heading"><div><span class="eyebrow">Meme Hochkultur</span><h1>Wenig Kontext.<br><span class="accent">Viel Potenzial.</span></h1><p class="muted">Die Contender sind da. Du hast die Wahl.</p></div><div class="hero-badge"><v-icon icon="mdi-lightning-bolt" size="44" /><span>Let the<br>memes compete.</span></div></div>
     <div class="toolbar">
       <v-btn-toggle v-model="kind" mandatory color="primary" rounded="lg" aria-label="Voting-Typ"><v-btn value="MOTW">Meme der Woche</v-btn><v-btn value="MOTM">Meme des Monats</v-btn></v-btn-toggle>
       <v-btn v-if="data.user.roles.includes('memelead')" variant="outlined" prepend-icon="mdi-tune" @click="leadOpen = true">Voting verwalten</v-btn>
