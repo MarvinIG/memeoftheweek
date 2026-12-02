@@ -39,10 +39,10 @@ Rollen sind unabhängig und kombinierbar. Ein Admin benötigt zusätzlich `membe
 
 - Kalenderwoche: ISO-Woche, Montag bis Sonntag. Zeitzone standardmäßig **Europe/Berlin**, per `APP_TIMEZONE` konfigurierbar.
 - MOTW: **eine Stimme pro Member und Voting** für ein Meme dieser Woche.
-- MOTM: **bis zu drei Stimmen pro Member und Voting**, verteilt auf verschiedene Memes. Alle Memes des Kalendermonats nehmen teil, nicht nur Wochensieger. Weniger als drei Stimmen sind erlaubt.
+- MOTM: **bis zu drei Stimmen pro Member und Voting**, verteilt auf verschiedene Memes. Nur Gewinner abgeschlossener MOTW-Votings nehmen teil, einschließlich aller gemeinsamen Sieger bei Gleichstand. Der **Montag der Kalenderwoche** bestimmt den Zielmonat, unabhängig von Upload-Datum, Wochenende und Zeitpunkt der Auswertung. Beispiel: 30.11.–06.12.2026 zählt zum November. Weniger als drei Stimmen sind erlaubt.
 - Während ein Voting offen ist, nimmt ein erneuter Klick die eigene Stimme zurück. Stimmen für eigene Memes sind erlaubt.
 - Pro Typ kann höchstens ein Voting gleichzeitig offen sein. Wochen-/Monatszeiträume werden genau einmal ausgewertet; auch vergangene Zeiträume sind auswählbar.
-- Beim Eröffnen wird die Kandidatenliste fixiert. Für eine bereits gestartete Woche bzw. einen bereits gestarteten Monat werden keine weiteren Uploads angenommen, auch nach dem Ende des Votings. Deshalb Monatsvotings erst nach der Sammelphase eröffnen. Bei einem Monatswechsel kann ein bereits gestartetes Wochenvoting auch Uploads im neuen Monat sperren.
+- Beim Eröffnen wird die Kandidatenliste fixiert. Für eine bereits gestartete Woche werden keine weiteren Uploads angenommen. Ein Monatsvoting kann erst eröffnet werden, wenn alle Wochen mit vorhandenen Memes, deren Montag im Zielmonat liegt, ausgewertet sind. Nach dem Monatsstart sind neue Uploads und Wochenvotings für diese Wochen gesperrt. Deshalb Monatsvotings erst nach der Sammelphase eröffnen. Upload-Sperren richten sich ebenfalls nach dem Montag, nicht nach dem Upload-Monat.
 - Uploads können nach der Einreichung nicht ersetzt werden. Die Wochenbegrenzung gilt auch dann, wenn noch kein Voting existiert.
 - Voten ist ausschließlich während offener Votings möglich. Live-Zwischenergebnisse bleiben verborgen.
 - Beim Beenden gewinnen alle Memes mit der höchsten positiven Stimmzahl. Gleichstand bedeutet gemeinsame Sieger. Ohne Stimmen wird kein Sieg vergeben. Das Beenden ist endgültig.

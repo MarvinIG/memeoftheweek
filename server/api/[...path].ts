@@ -5,8 +5,8 @@ import { resolve } from 'node:path'
 import { imageType } from '../utils/image.ts'
 import { db, roles, checkPassword, hashPassword, hashToken, publicUser, dataDir, transaction } from '../utils/store.ts'
 import { requireUser, session } from '../utils/auth.ts'
-import { calendar } from '../utils/calendar.ts'
-import { openRound, closeRound, castVote } from '../utils/game.ts'
+import { calendar, weekMonth } from '../utils/calendar.ts'
+import { openRound, closeRound, castVote, uploadsLocked } from '../utils/game.ts'
 import type { Kind, Role } from '../../shared/types'
 function fail(message: string, statusCode = 400): never { throw createError({ statusCode, statusMessage: message }) }
 const id = (value: unknown) => { const n = Number(value); if (!Number.isSafeInteger(n) || n < 1) fail('Ungueltige ID.'); return n }
@@ -62,8 +62,8 @@ export default defineEventHandler(async (event) => {
       (SELECT COUNT(*) FROM votes v JOIN rounds r ON r.id=v.round_id WHERE v.meme_id=m.id AND r.status='closed') AS votes,
       (SELECT COUNT(*) FROM winners w JOIN rounds r ON r.id=w.round_id WHERE w.meme_id=m.id AND r.kind='MOTW') AS motw,
       (SELECT COUNT(*) FROM winners w JOIN rounds r ON r.id=w.round_id WHERE w.meme_id=m.id AND r.kind='MOTM') AS motm
-      FROM memes m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC`).all()
-    const canUpload = user.roles.includes('member') && !db.prepare('SELECT id FROM memes WHERE user_id=? AND week=?').get(user.id, week) && !db.prepare("SELECT id FROM rounds WHERE (kind='MOTW' AND period=?) OR (kind='MOTM' AND period=?)").get(week, month)
+      FROM memes m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC`).all().map(m => ({ ...m, motmMonth: weekMonth(String(m.week)) }))
+    const canUpload = user.roles.includes('member') && !db.prepare('SELECT id FROM memes WHERE user_id=? AND week=?').get(user.id, week) && !uploadsLocked(week)
     return { user, week, month, rounds, memes, canUpload }
   }
   if (route === 'memes' && method === 'POST') {
@@ -80,7 +80,7 @@ export default defineEventHandler(async (event) => {
       transaction(() => {
         const { week, month } = calendar()
         if (db.prepare('SELECT id FROM memes WHERE user_id=? AND week=?').get(user.id, week)) fail('Du hast diese Kalenderwoche bereits ein Meme eingereicht.', 409)
-        if (db.prepare("SELECT id FROM rounds WHERE (kind='MOTW' AND period=?) OR (kind='MOTM' AND period=?)").get(week, month)) fail('Die Kandidaten fuer diesen Zeitraum stehen bereits fest.', 409)
+        if (uploadsLocked(week)) fail('Die Kandidaten fuer diesen Zeitraum stehen bereits fest.', 409)
         db.prepare('INSERT INTO memes(user_id,title,image,week,month) VALUES(?,?,?,?,?)').run(user.id, title, filename, week, month)
       })
     } catch (error) { await unlink(path); throw error }
