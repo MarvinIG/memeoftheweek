@@ -2,7 +2,7 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 COPY nuxt.config.ts tsconfig.json ./
-RUN npm install
+RUN npm install --global npm@11.21.3 && npm ci
 COPY . .
 RUN npm run build
 

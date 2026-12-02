@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.13.0",
+    "npm": ">=11.21.3"
   },
   "scripts": {
     "dev": "nuxt dev",
@@ -24,6 +25,9 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "5.9.3",
-    "vue-tsc": "3.3.14"
-  }
+    "vue-tsc": "3.3.14",
+    "@nuxt/schema": "4.2.1",
+    "@nuxt/cli": "3.30.0"
+  },
+  "packageManager": "npm@11.21.3"
 }

@@ -4,18 +4,32 @@ Ein kleines, privates Meme-Format für 5–10 Leute. Drei Seiten, ein Nuxt-Serve
 
 ## Starten
 
-Voraussetzung: Node.js **22.13+** (oder Node 24) und npm.
+Voraussetzung: Node.js **22.13+** (oder Node 24) und **npm 11.21.3 oder neuer**. Die folgenden Befehle verwenden die geprüfte npm-Version ohne globale Installation.
 
 ```bash
 cp .env.example .env
 # In .env ADMIN_PASSWORD setzen: mindestens 12 Zeichen.
-npm install
+npx --yes --package npm@11.21.3 npm ci
 npm run dev
 ```
 
 Öffne http://localhost:3000. Der erste Start mit leerer Datenbank legt den Nutzer aus `ADMIN_USERNAME` mit `ADMIN_PASSWORD` an. Dieser erste Account hat alle drei Rollen. Im Kopfbereich unter **Nutzer** kannst du weitere Accounts anlegen, Rollen kombinieren und Passwörter zurücksetzen. Es gibt keine öffentliche Registrierung.
 
 `ADMIN_PASSWORD` wird nur für die initiale Einrichtung verwendet; spätere Passwortänderungen erfolgen im Admin-Dialog. Es ist kein fest eingebautes Passwort vorhanden.
+
+## Fehler bei der Installation mit npm 10
+
+`Cannot read properties of null (reading 'edgesOut')` ist ein bekannter Fehler im npm-Abhängigkeitsresolver, der sich mit diesem Projekt unter npm 10 reproduzieren lässt ([npm/cli#9787](https://github.com/npm/cli/issues/9787)). Node 22 kann weiterhin verwendet werden; die mitgelieferte npm-10-Version reicht für die Installation nicht aus.
+
+Nach einem `git pull` im Projektordner:
+
+```bash
+npx --yes --package npm@11.21.3 npm ci
+npm run build
+npm start
+```
+
+Alternativ npm einmalig auf 11.21.3 aktualisieren (`npm install --global npm@11.21.3`) und anschließend `npm ci` verwenden. `npm ci` installiert die eingecheckte Lockdatei und ersetzt einen eventuell unvollständigen `node_modules`-Ordner. Die App-Daten in `.data` und die Konfiguration in `.env` bleiben erhalten. Docker und GitHub Actions verwenden ebenfalls npm 11.21.3 und `npm ci`.
 
 ## Die drei Seiten
 
@@ -75,7 +89,7 @@ Bilder: PNG, JPEG oder WebP, maximal 6 MB; der Editor rendert vor dem Upload ein
 
 `npm test` führt isolierte Tests mit temporären Datenbanken aus: ISO-Jahreswechsel und Berliner Wochengrenzen, Wochenlimit, Kandidatenfixierung, eine/drei Stimmen, Rücknahme, Transaktions-Rollback, Gleichstände und Votings ohne Stimmen. Ein zusätzlicher API-Test durchläuft Login, Rollen, private Bilder, Upload, Voting, Ranking-Werte, Admin-Schutz und Logout über echte H3-HTTP-Handler ohne Netzwerk-Port.
 
-GitHub Actions führt dieselben Tests sowie Typprüfung und Produktionsbuild aus. Die Kernabhängigkeiten sind auf die lokal geprüften Versionen festgelegt. Eine frische Paketinstallation und Browserprüfung müssen in einer Umgebung mit Netzwerk- und Portfreigabe erfolgen.
+GitHub Actions führt dieselben Tests sowie Typprüfung und Produktionsbuild aus. Die vollständige Abhängigkeitsauflösung liegt in `package-lock.json`; für Installationen `npm ci` mit npm 11.21.3 verwenden. Eine Browserprüfung benötigt eine Umgebung mit Portfreigabe.
 
 ## Öffentliches GitHub-Repository anlegen
 
