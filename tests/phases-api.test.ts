@@ -12,7 +12,7 @@ const { db } = await import('../server/utils/store.ts')
 const api = (await import('../server/api/[...path].ts')).default
 const handle = toWebHandler(createApp().use(createRouter().use('/api/**:path', api)))
 after(() => { db.close(); rmSync(directory, { recursive: true, force: true }) })
-let cookie = ''
+let cookie = '', voterCookie = ''
 async function call(path: string, body?: any, session = cookie) {
   const headers: Record<string,string> = { host: 'localhost', origin: 'http://localhost', cookie: session }
   if (body && !(body instanceof FormData)) headers['content-type'] = 'application/json'
@@ -36,6 +36,7 @@ test('parallel explicit phases, independent quotas and votes, free collections e
   await ok('users', {username:'freeonly',password:'a-test-password-only',roles:['member']})
   const memberLogin = await call('login', {username:'freeonly',password:'a-test-password-only'})
   const memberCookie = memberLogin.headers.get('set-cookie')!.split(';')[0]!
+  voterCookie = memberCookie
   assert.equal((await call('collections',{kind:'free',title:'Forbidden'},memberCookie)).status,403)
   const initial = await ok('dashboard')
   const a = (await ok('collections',{kind:'free',title:'Side quest A'})).id
@@ -49,8 +50,8 @@ test('parallel explicit phases, independent quotas and votes, free collections e
   assert.equal((await call('memes',upload(a))).status,409)
   assert.equal((await call('memes',upload(a),memberCookie)).status,200)
   let dashboard = await ok('dashboard')
-  const memeA = dashboard.memes.find((m:any)=>m.collectionId===a && m.author==='admin')
-  const otherA = dashboard.memes.find((m:any)=>m.collectionId===a && m.author==='freeonly')
+  const memeA = dashboard.memes.find((m:any)=>m.collectionId===a && m.isOwn)
+  const otherA = dashboard.memes.find((m:any)=>m.collectionId===a && !m.isOwn)
   const memeB = dashboard.memes.find((m:any)=>m.collectionId===b)
   const roundA = (await ok('rounds',{kind:'FREE',collectionId:a})).id
   const roundB = (await ok('rounds',{kind:'FREE',collectionId:b})).id
@@ -60,7 +61,7 @@ test('parallel explicit phases, independent quotas and votes, free collections e
   await ok('memes',upload(c)) // unrelated collection remains open
   assert.equal((await call('vote',{roundId:roundA,memeId:memeB.id})).status,400)
   await ok('vote',{roundId:roundA,memeId:otherA.id})
-  assert.equal((await call('vote',{roundId:roundA,memeId:memeA.id})).status,409)
+  assert.equal((await call('vote',{roundId:roundA,memeId:memeA.id})).status,403)
   await ok('close',{roundId:roundA})
   dashboard=await ok('dashboard')
   const free = dashboard.memes.find((m:any)=>m.id===otherA.id)
@@ -89,14 +90,14 @@ test('past months can be opened and rated concurrently; archived weeks keep thei
     const dashboard=await ok('dashboard')
     const memeId=dashboard.memes.find((m:any)=>m.collectionId===phaseId).id
     const weekly=(await ok('rounds',{kind:'MOTW',period:week})).id
-    await ok('vote',{roundId:weekly,memeId}); await ok('close',{roundId:weekly})
+    assert.equal((await call('vote',{roundId:weekly,memeId},voterCookie)).status,200); await ok('close',{roundId:weekly})
     const monthly=(await ok('rounds',{kind:'MOTM',period:month})).id
     rounds.push({id:monthly,memeId,phaseId})
   }
   let dashboard=await ok('dashboard')
   assert.equal(dashboard.rounds.filter((r:any)=>r.kind==='MOTM'&&r.status==='open').length,2)
   for(const record of rounds) {
-    await ok('vote',{roundId:record.id,memeId:record.memeId})
+    assert.equal((await call('vote',{roundId:record.id,memeId:record.memeId},voterCookie)).status,200)
     assert.equal(dashboard.collections.find((c:any)=>c.id===record.phaseId).status,'closed')
     const archived=dashboard.rounds.find((r:any)=>r.collectionId===record.phaseId)
     assert.deepEqual(archived.memeIds,[record.memeId]); assert.equal(archived.status,'closed')

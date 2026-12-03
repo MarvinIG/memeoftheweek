@@ -8,9 +8,10 @@ import { nextWeek, weekMonth } from '../server/utils/calendar.ts'
 const directory = mkdtempSync(join(tmpdir(), 'motw-collection-'))
 process.env.DATA_DIR = directory
 process.env.ADMIN_PASSWORD = 'a-test-password-only'
-const { db } = await import('../server/utils/store.ts')
+const { db, hashPassword } = await import('../server/utils/store.ts')
 const { collectionWeek, uploadsLocked, openRound, closeRound, castVote, ensureWeeklyCollection } = await import('../server/utils/game.ts')
 after(() => { db.close(); rmSync(directory, { recursive: true, force: true }) })
+db.prepare('INSERT INTO users(username,password,roles) VALUES(?,?,?)').run('Voter', hashPassword('a-test-password-only'), '["member"]')
 const at = new Date('2020-12-30T12:00:00Z')
 const addMeme = (week: string) => Number(db.prepare('INSERT INTO memes(user_id,collection_id,title,image,week,month) VALUES(1,?,?,?,?,?)').run(Number(ensureWeeklyCollection(week).id), 'A meme', 'test.webp', week, weekMonth(week)).lastInsertRowid)
 
@@ -20,7 +21,7 @@ test('collect immediately for next ISO week after closing, including year and mo
   const round = openRound('MOTW', '2020-W53', 1)
   assert.equal(collectionWeek(at), '2020-W53') // opening does not advance collection
   assert.equal(uploadsLocked(collectionWeek(at)), true)
-  castVote(round, meme, 1); closeRound(round)
+  castVote(round, meme, 2); closeRound(round)
   assert.equal(collectionWeek(at), '2021-W01')
   assert.equal(uploadsLocked(collectionWeek(at)), false)
   assert.equal(weekMonth(collectionWeek(at)), '2021-01')

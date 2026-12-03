@@ -53,16 +53,19 @@ export default defineEventHandler(async (event) => {
     const rounds = db.prepare('SELECT * FROM rounds ORDER BY id DESC').all().map(r => ({
       id: r.id, collectionId: r.collection_id, kind: r.kind, period: r.period, status: r.status,
       memeIds: db.prepare('SELECT meme_id FROM contenders WHERE round_id=?').all(Number(r.id)).map(m => m.meme_id),
-      selected: db.prepare('SELECT meme_id FROM votes WHERE round_id=? AND user_id=?').all(Number(r.id), user.id).map(m => m.meme_id),
+      selected: db.prepare("SELECT v.meme_id FROM votes v JOIN memes m ON m.id=v.meme_id WHERE v.round_id=? AND v.user_id=? AND (m.user_id!=v.user_id OR ?='closed')").all(Number(r.id), user.id, String(r.status)).map(m => m.meme_id),
       winners: db.prepare('SELECT meme_id FROM winners WHERE round_id=?').all(Number(r.id)).map(m => m.meme_id),
+      authors: r.status === 'closed' ? Object.fromEntries(db.prepare('SELECT m.id,u.username FROM contenders c JOIN memes m ON m.id=c.meme_id JOIN users u ON u.id=m.user_id WHERE c.round_id=?').all(Number(r.id)).map(m => [m.id, m.username])) : {},
       // Hide live totals to keep voting independent.
       counts: r.status === 'closed' ? Object.fromEntries(db.prepare('SELECT meme_id,COUNT(*) AS n FROM votes WHERE round_id=? GROUP BY meme_id').all(Number(r.id)).map(v => [v.meme_id, v.n])) : {}
     }))
-    const memes = db.prepare(`SELECT m.id,m.collection_id AS collectionId,c.title AS collectionTitle,c.kind AS collectionKind,m.title,m.image,m.week,m.month,u.username AS author,
+    const memes = db.prepare(`SELECT m.id,m.collection_id AS collectionId,c.title AS collectionTitle,c.kind AS collectionKind,m.title,m.image,m.week,m.month,
+      CASE WHEN EXISTS (SELECT 1 FROM rounds revealed WHERE revealed.collection_id=m.collection_id AND revealed.status='closed') THEN u.username ELSE NULL END AS author,
+      (m.user_id=?) AS isOwn,
       (SELECT COUNT(*) FROM votes v JOIN rounds r ON r.id=v.round_id WHERE v.meme_id=m.id AND r.status='closed' AND r.kind IN ('MOTW','MOTM')) AS votes,
       (SELECT COUNT(*) FROM winners w JOIN rounds r ON r.id=w.round_id WHERE w.meme_id=m.id AND r.kind='MOTW') AS motw,
       (SELECT COUNT(*) FROM winners w JOIN rounds r ON r.id=w.round_id WHERE w.meme_id=m.id AND r.kind='MOTM') AS motm
-      FROM memes m JOIN users u ON u.id=m.user_id JOIN collections c ON c.id=m.collection_id ORDER BY m.id DESC`).all().map(m => ({ ...m, ranked: m.collectionKind === 'weekly', motmMonth: m.week ? weekMonth(String(m.week)) : null }))
+      FROM memes m JOIN users u ON u.id=m.user_id JOIN collections c ON c.id=m.collection_id ORDER BY m.id DESC`).all(user.id).map(m => ({ ...m, isOwn: !!m.isOwn, ranked: m.collectionKind === 'weekly', motmMonth: m.week ? weekMonth(String(m.week)) : null }))
     const collecting = collectionWeek()
     ensureWeeklyCollection(collecting)
     const collections = db.prepare('SELECT * FROM collections ORDER BY id DESC').all().map(c => ({

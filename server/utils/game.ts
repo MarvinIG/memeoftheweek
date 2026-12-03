@@ -61,10 +61,15 @@ export function openRound(kind: Kind, period: string, userId: number) {
     return id
   })
 }
+function removeOpenSelfVotes(roundId: number) {
+  // New rules apply to unfinished ballots; already published results are preserved.
+  db.prepare('DELETE FROM votes WHERE round_id=? AND user_id=(SELECT user_id FROM memes WHERE id=votes.meme_id)').run(roundId)
+}
 export function closeRound(id: number) {
   transaction(() => {
     const round = db.prepare('SELECT * FROM rounds WHERE id=?').get(id)
     if (!round || round.status !== 'open') fail('Voting ist nicht offen.', 409)
+    removeOpenSelfVotes(id)
     const counts = db.prepare('SELECT meme_id, COUNT(*) AS count FROM votes WHERE round_id=? GROUP BY meme_id ORDER BY count DESC').all(id)
     const max = counts[0]?.count
     for (const row of counts.filter(c => c.count === max)) db.prepare('INSERT INTO winners(round_id,meme_id) VALUES(?,?)').run(id, Number(row.meme_id))
@@ -78,6 +83,8 @@ export function castVote(roundId: number, memeId: number, userId: number) {
     const round = db.prepare('SELECT * FROM rounds WHERE id=?').get(roundId)
     if (!round || round.status !== 'open') fail('Voten ist nur waehrend eines offenen Votings moeglich.', 409)
     if (!db.prepare('SELECT 1 FROM contenders WHERE round_id=? AND meme_id=?').get(roundId, memeId)) fail('Meme gehoert nicht zu diesem Voting.')
+    if (db.prepare('SELECT id FROM memes WHERE id=? AND user_id=?').get(memeId, userId)) fail('Du kannst nicht fuer dein eigenes Meme stimmen.', 403)
+    removeOpenSelfVotes(roundId)
     if (db.prepare('SELECT 1 FROM votes WHERE round_id=? AND meme_id=? AND user_id=?').get(roundId, memeId, userId)) {
       db.prepare('DELETE FROM votes WHERE round_id=? AND meme_id=? AND user_id=?').run(roundId, memeId, userId)
       return

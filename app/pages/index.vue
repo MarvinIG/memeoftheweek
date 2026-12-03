@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Kind } from '../../shared/types'
+import type { Kind, Meme } from '../../shared/types'
 const { data, busy, action, load } = useGame()
 await load()
 const kind = ref<Kind>('MOTW'), collectionId = ref(0), month = ref(data.value?.month || '')
@@ -9,6 +9,7 @@ const collections = computed(() => (data.value?.collections || []).filter(c => c
 const collection = computed(() => collections.value.find(c => c.id === collectionId.value) || (kind.value === 'MOTW' ? collections.value.find(c => c.week === data.value?.collectionWeek) : collections.value.find(c => c.status !== 'closed')) || collections.value[0])
 const round = computed(() => data.value?.rounds.find(r => kind.value === 'MOTM' ? r.kind === 'MOTM' && r.period === month.value : r.collectionId === collection.value?.id))
 const memes = computed(() => (data.value?.memes || []).filter(m => round.value ? round.value.memeIds.includes(m.id) : kind.value === 'MOTM' ? m.ranked && m.motw > 0 && m.motmMonth === month.value : m.collectionId === collection.value?.id))
+const visibleAuthor = (meme: Meme) => round.value?.status === 'closed' ? round.value.authors[meme.id] || null : null
 const remaining = computed(() => (kind.value === 'MOTM' ? 3 : 1) - (round.value?.selected.length || 0))
 const periods = computed(() => {
   const previous = new Date(`${data.value?.month || '2026-01'}-01T12:00:00Z`)
@@ -58,9 +59,9 @@ async function create() {
     <div v-if="!memes.length" class="empty-state"><v-icon icon="mdi-image-multiple-outline" size="52" color="secondary" /><h2 class="mt-4">{{ kind === 'MOTM' ? 'Die Wochensieger fehlen noch.' : 'Hier fehlt dein Humor.' }}</h2><p class="muted my-3">{{ kind === 'MOTM' ? 'Noch keine qualifizierten MOTW-Gewinner für diesen Monat.' : 'Noch keine Memes in dieser Sammelphase.' }}</p></div>
     <div class="meme-grid">
       <v-card v-for="meme in memes" :key="meme.id" class="meme-card" :class="{ 'is-selected': round?.selected.includes(meme.id) }">
-        <div class="meme-image"><img :src="`/media/${meme.image}`" :alt="meme.title" loading="lazy"><v-chip v-if="round?.winners.includes(meme.id)" color="primary" variant="flat" class="winner-chip" prepend-icon="mdi-trophy">{{ kind === 'FREE' ? 'Sammlungssieger' : `${kind} Winner` }}</v-chip></div>
-        <div class="pa-5"><p class="muted text-body-2 mb-1">{{ meme.author }} · {{ meme.week || meme.collectionTitle }}</p><h3>{{ meme.title }}</h3>
-          <v-btn v-if="round?.status === 'open'" class="mt-4" block :color="round.selected.includes(meme.id) ? 'primary' : undefined" :variant="round.selected.includes(meme.id) ? 'flat' : 'outlined'" :prepend-icon="round.selected.includes(meme.id) ? 'mdi-check' : 'mdi-thumb-up-outline'" :disabled="busy || !data.user.roles.includes('member') || (!remaining && !round.selected.includes(meme.id))" @click="action('vote', { roundId: round.id, memeId: meme.id })">{{ round.selected.includes(meme.id) ? 'Deine Stimme' : 'Dafür stimmen' }}</v-btn>
+        <MemeImage :image="meme.image" :title="meme.title" :author="visibleAuthor(meme)"><v-chip v-if="round?.winners.includes(meme.id)" color="primary" variant="flat" class="winner-chip" prepend-icon="mdi-trophy">{{ kind === 'FREE' ? 'Sammlungssieger' : `${kind} Winner` }}</v-chip></MemeImage>
+        <div class="pa-5"><p class="muted text-body-2 mb-1">{{ visibleAuthor(meme) || 'Anonym' }} · {{ meme.week || meme.collectionTitle }}</p><h3>{{ meme.title }}</h3>
+          <v-btn v-if="round?.status === 'open'" class="mt-4" block :color="round.selected.includes(meme.id) ? 'primary' : undefined" :variant="round.selected.includes(meme.id) ? 'flat' : 'outlined'" :prepend-icon="round.selected.includes(meme.id) ? 'mdi-check' : 'mdi-thumb-up-outline'" :disabled="busy || meme.isOwn || !data.user.roles.includes('member') || (!remaining && !round.selected.includes(meme.id))" @click="action('vote', { roundId: round.id, memeId: meme.id })">{{ meme.isOwn ? 'Eigenes Meme · keine Eigenstimme' : round.selected.includes(meme.id) ? 'Deine Stimme' : 'Dafür stimmen' }}</v-btn>
           <p v-else-if="round" class="result-count mt-4"><v-icon icon="mdi-thumb-up-outline" size="18" /> {{ round.counts[meme.id] || 0 }} Stimmen</p>
         </div>
       </v-card>

@@ -64,7 +64,7 @@ test('full HTTP flow: roles, private uploads, voting, results, logout', async ()
   const round = (await opened.json()).id
   assert.equal((await call('vote', {roundId:round,memeId:meme.id}, lead)).status, 403)
   assert.equal((await call('vote', {roundId:round,memeId:meme.id}, member)).status, 200)
-  assert.equal((await call('vote', {roundId:round,memeId:dashboard.memes[1].id}, member)).status, 409)
+  assert.equal((await call('vote', {roundId:round,memeId:dashboard.memes[1].id}, member)).status, 403)
   dashboard = await (await call('dashboard', undefined, member, 'GET')).json()
   assert.deepEqual(dashboard.rounds[0].counts, {})
   assert.equal(dashboard.memes[0].votes, 0)
